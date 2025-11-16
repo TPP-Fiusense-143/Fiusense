@@ -1,0 +1,188 @@
+name: fiusense
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - testing_net
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin
+      - RABBITMQ_LOG_LEVEL=warning
+      - RABBITMQ_HEARTBEAT=120
+    volumes:
+      - ./middleware/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+
+  gateway_heartrate:
+    container_name: gateway_heartrate
+    image: gateway_heartrate:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+    ports:
+      - "8000:8000"
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+
+  gateway_image:
+    container_name: gateway_image
+    image: gateway_image:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+    ports:
+      - "8001:8000"
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+
+  emotion_result_api:
+    container_name: emotion_result_api
+    image: emotion_result_api:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+    ports:
+      - "8004:8000"
+    networks:
+      - testing_net
+    depends_on:
+      - emotion_result_api_db
+
+  deepface_converter:
+    container_name: deepface_converter
+    image: deepface_converter:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+    ports:
+      - "8002:8000"
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+
+  heartrate_to_arousal_converter:
+    container_name: heartrate_to_arousal_converter
+    image: heartrate_to_arousal_converter:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+
+  emotion_result:
+    container_name: emotion_result
+    image: emotion_result:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOGGING_LEVEL=DEBUG
+      - EMOTION_RESULT_API_URL=http://emotion_result_api:8000/
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+
+  # arousal_processor:
+  #   container_name: arousal_processor
+  #   image: arousal_processor:latest
+  #   networks:
+  #     - testing_net
+  #   command: ["./build/bin/FaceLandmarkImg", "-aus"]
+  #   depends_on:
+  #     - rabbitmq
+  
+  # valence_processor:
+  #   container_name: valence_processor
+  #   image: valence_processor:latest
+  #   networks:
+  #     - testing_net
+  #   depends_on:
+  #     - rabbitmq
+
+
+  video-storage:
+    container_name: video_storage
+    build:
+      context: ./video-storage
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8002"
+    volumes:
+      - ./video-storage/face_videos:/app/face_videos
+      - ./video-storage/context_videos:/app/context_videos
+    networks:
+      - testing_net
+
+  # client-send-recording:
+  #   container_name: client_send_recording
+  #   image: client_send_recording:latest
+  #   environment:
+  #     - VIDEO_PATH=/app/video.mp4
+  #     - TIMEDELTA=1
+  #     - USERNAME=test_user
+  #     - GATEWAY_URL=http://gateway_image:8000/upload_image/
+  #     - VIDEO_UPLOAD_URL=http://video-storage:8002/upload_video/
+  #   volumes:
+  #     - ./client-send-recording/example.mp4:/app/video.mp4 
+  #   networks:
+  #     - testing_net
+  #   depends_on:
+  #     - gateway_image
+  #     - video-storage
+
+  gemini_api:
+    container_name: gemini_api
+    image: gemini_api:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-AIzaSyDj7AdM4gp6_ml3aMPu8fUXZwdwL90ewp0}
+      - LOGGING_LEVEL=INFO
+    ports:
+      - "8005:8005"
+    networks:
+      - testing_net
+    depends_on:
+      - rabbitmq
+  
+
+  emotion_result_api_db:
+    container_name: emotion_result_api_db
+    image: postgres:14
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=emotion_result_api_db
+    ports:
+      - "5432:5432"
+    networks:
+      - testing_net
+
+  pgadmin:
+    container_name: pgadmin
+    image: dpage/pgadmin4
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "8080:80"
+    networks:
+      - testing_net
+    depends_on:
+      - emotion_result_api_db
+
+networks:
+  testing_net:
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.26.0.0/16
+

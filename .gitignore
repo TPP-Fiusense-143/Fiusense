@@ -1,0 +1,17 @@
+/client-live-recording/venv
+/client-send-recording/venv
+/client-live-recording/frame.jpg
+/client-send-recording/frame.jpg
+/client-send-recording/example.mp4
+/video-storage/face_videos/*
+/video-storage/context_videos/*
+/client-send-recording-frontend/node_modules
+/client-send-recording-frontend/package-lock.json
+/client-send-recording-frontend/.env
+/client-send-recording-frontend/.env
+/client-send-recording-frontend/.env
+/client-send-recording-frontend/build
+/frontend/node_modules
+/frontend/package-lock.json
+/frontend/.env
+/client-send-recording-frontend/public/*
